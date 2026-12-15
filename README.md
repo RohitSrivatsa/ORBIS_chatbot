@@ -9,20 +9,38 @@ It runs entirely in the browser on GitHub Pages. No server, no API key, no accou
 
 ## How it works
 
-The page loads the knowledge base and matches each question to the closest part of it by keywords
-(`assets/search.js`). It shows that part word for word, so it never invents menu names or settings.
-If nothing matches well, it gives the out-of-scope reply.
+Two files in `knowledge/` drive every answer:
 
-It is keyword search, not AI: an unusual phrasing can miss. The "Also related" links under each
-answer usually catch it; otherwise, rephrase with the Orbis term (e.g. "posting", "workflow", "waitlist").
+- `faq.md` — about 130 common questions, each with a "Go to" click path and short steps. These show first.
+- `StFX_Orbis_Staff_Chatbot_Knowledge_Base.md` — the full guide. Used when no common question fits.
 
-## Update the knowledge
+The page matches the question by keywords (`assets/search.js`) and shows the text word for word, so it never
+invents menu names. If nothing matches well, it gives the out-of-scope reply. It is keyword search, not AI:
+an unusual phrasing can miss, so the "Related questions" links and the question list help.
 
-1. Replace `knowledge/StFX_Orbis_Staff_Chatbot_Knowledge_Base.md` with the new version (same file name).
-   Keep the `## 1. …` / `### 1.1 …` heading structure; answers are cut at those headings.
-2. Push to `main`. GitHub Pages republishes in about a minute.
+## Update the answers
 
-Optional check before pushing (needs Node):
+**Add or fix a common question** — edit `knowledge/faq.md`:
+
+```
+## Co-op students                      ← group in the question list
+
+### How do I add a student to co-op?   ← the question
+Also: add student, enrol student        ← other wordings (helps search)
+Go to: Co-op > COOP > ⋮ Actions > Add a Student
+
+1. Step one…
+2. Step two…
+```
+
+Only use menu names that are in the knowledge base file. The check below flags any that aren't.
+
+**Update the full guide** — replace `knowledge/StFX_Orbis_Staff_Chatbot_Knowledge_Base.md` (same file name,
+same `## 1. …` / `### 1.1 …` heading structure).
+
+Push to `main`. GitHub Pages republishes in about a minute.
+
+Check before pushing (needs Node):
 
 ```bash
 node scripts/check.cjs

@@ -98,9 +98,35 @@
     return { section, sub, text, weight, tokens: tokenize(text), headTokens: tokenize(head) };
   }
 
+  // ---- Curated questions (knowledge/faq.md) -----------------------------------
+  // "## Area", then "### Question", optional "Also:" and "Go to:" lines, then the answer.
+  function parseFaq(md) {
+    const faqs = [];
+    let area = "", cur = null;
+    for (const line of (md || "").replace(/\r/g, "").split("\n")) {
+      const m = /^(#{2,3}) (.*)/.exec(line);
+      if (m && m[1] === "##") { area = m[2].trim(); cur = null; continue; }
+      if (m) { cur = { area, q: m[2].trim(), also: "", path: [], lines: [] }; faqs.push(cur); continue; }
+      if (!cur) continue;
+      if (/^Also:/i.test(line)) cur.also = line.slice(5).trim();
+      else if (/^Go to:/i.test(line)) cur.path = line.slice(6).split(">").map((x) => x.trim()).filter(Boolean);
+      else cur.lines.push(line);
+    }
+    for (const f of faqs) f.body = f.lines.join("\n").trim();
+    return faqs;
+  }
+
+  function faqPassage(f) {
+    const section = { h2: f.area, title: f.q, md: f.body };
+    return { section, sub: "", text: f.body, faq: f, weight: 1.4, // hand-written answers beat raw passages
+      qTokens: [...new Set(tokenize(f.q))], tokens: tokenize(f.body), headTokens: tokenize(f.q + " " + f.also + " " + f.path.join(" ")) };
+  }
+
   // ---- BM25 index ------------------------------------------------------------
-  function buildIndex(md) {
+  function buildIndex(md, faqMd) {
     const { sections, passages } = parse(md);
+    const faqs = parseFaq(faqMd);
+    passages.push(...faqs.map(faqPassage));
     const df = new Map();
     let total = 0;
     for (const p of passages) {
@@ -113,7 +139,7 @@
     }
     const N = passages.length;
     const idf = (t) => Math.log(1 + (N - (df.get(t) || 0) + 0.5) / ((df.get(t) || 0) + 0.5));
-    return { sections, passages, df, idf, avg: total / N, vocab: [...df.keys()] };
+    return { sections, passages, faqs, df, idf, avg: total / N, vocab: [...df.keys()] };
   }
 
   // Query words also match vocabulary words that share a 4+ letter prefix (admin ~ administrators).
@@ -144,7 +170,9 @@
         if (best) { score += best; hits++; matchedWeight += qWeight(index, q, maxIdf); }
       }
       const share = hits / qTokens.length; // passages that match more of the question rank higher
-      return { p, score: score * (definition && p.weight < 1 ? 2 : p.weight) * share * share, matchedWeight };
+      // a curated question worded like the user's question gets up to double weight
+      const like = p.faq ? jaccard(qTokens, p.qTokens) : 0;
+      return { p, score: score * (definition && p.weight < 1 ? 2 : p.weight) * share * share * (1 + like), matchedWeight };
     });
     scored.sort((a, b2) => b2.score - a.score);
 
@@ -157,6 +185,12 @@
     return { outOfScope: false, results: scored.filter((r) => r.score > 0).slice(0, 5), coverage };
   }
 
+  function jaccard(a, b) {
+    const B = new Set(b);
+    const inter = a.filter((x) => B.has(x)).length;
+    return inter / (a.length + B.size - inter || 1);
+  }
+
   // How much a query word "matters": unknown words count as much as the rarest word.
   function qWeight(index, q, maxIdf) {
     const forms = expand(index, q);
@@ -166,10 +200,11 @@
   // Short sections read best whole (steps + notes); long ones show just the matching passage.
   function answerMarkdown(result) {
     const p = result.p;
+    if (p.faq) return p.faq.body;
     return p.section.md.length <= 900 ? p.section.md : (p.sub ? "#### " + p.sub + "\n\n" : "") + p.text;
   }
 
-  const api = { OUT_OF_SCOPE, buildIndex, search, tokenize, answerMarkdown };
+  const api = { OUT_OF_SCOPE, buildIndex, parseFaq, search, tokenize, answerMarkdown };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.OrbisSearch = api;
 })(this);
