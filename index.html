@@ -1,0 +1,1334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Orbis Navigator — Portal Wayfinding Assistant</title>
+<style>
+  :root{
+    --navy:#0C2340;
+    --navy-light:#163a63;
+    --navy-lighter:#22507f;
+    --gold:#F2A900;
+    --gold-deep:#c78900;
+    --gold-tint:#FCEFD3;
+    --bg:#F0F2F5;
+    --surface:#FFFFFF;
+    --text:#1B1F27;
+    --text-muted:#5B6472;
+    --border:#E3E6EB;
+    --font-body:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    --font-mono:ui-monospace,SFMono-Regular,"SF Mono",Consolas,"Liberation Mono",Menlo,monospace;
+  }
+  *{box-sizing:border-box;}
+  html,body{
+    margin:0;padding:0;height:100%;
+    background:var(--bg);
+    font-family:var(--font-body);
+    color:var(--text);
+  }
+  body{
+    display:flex;
+    justify-content:center;
+    min-height:100vh;
+  }
+  .app{
+    width:100%;
+    max-width:840px;
+    min-height:100vh;
+    background:var(--surface);
+    display:flex;
+    flex-direction:column;
+    box-shadow:0 0 40px rgba(12,35,64,0.08);
+  }
+
+  /* ---------- Header ---------- */
+  header{
+    background:linear-gradient(135deg,var(--navy) 0%,var(--navy-light) 100%);
+    color:#fff;
+    padding:22px 24px 18px;
+    position:relative;
+    overflow:hidden;
+    flex-shrink:0;
+  }
+  header::after{
+    content:"";
+    position:absolute;
+    right:-40px;top:-60px;
+    width:220px;height:220px;
+    border-radius:50%;
+    background:radial-gradient(circle,rgba(242,169,0,0.18) 0%,rgba(242,169,0,0) 70%);
+  }
+  .header-row{
+    display:flex;
+    align-items:flex-start;
+    justify-content:space-between;
+    gap:16px;
+    position:relative;
+    z-index:1;
+  }
+  .brand{
+    display:flex;
+    align-items:center;
+    gap:12px;
+  }
+  .brand-mark{
+    width:38px;height:38px;
+    border-radius:9px;
+    background:var(--gold);
+    color:var(--navy);
+    display:flex;align-items:center;justify-content:center;
+    font-family:var(--font-mono);
+    font-weight:700;
+    font-size:15px;
+    flex-shrink:0;
+    letter-spacing:-0.5px;
+  }
+  .brand-text h1{
+    margin:0;
+    font-size:19px;
+    font-weight:700;
+    letter-spacing:0.2px;
+  }
+  .brand-text p{
+    margin:2px 0 0;
+    font-size:12.5px;
+    color:rgba(255,255,255,0.72);
+  }
+  #clearBtn{
+    background:transparent;
+    border:1px solid rgba(255,255,255,0.4);
+    color:#fff;
+    padding:8px 14px;
+    border-radius:7px;
+    font-size:12.5px;
+    font-weight:600;
+    cursor:pointer;
+    white-space:nowrap;
+    transition:background 0.15s,border-color 0.15s;
+    font-family:var(--font-body);
+  }
+  #clearBtn:hover{
+    background:rgba(255,255,255,0.12);
+    border-color:rgba(255,255,255,0.7);
+  }
+  #clearBtn:focus-visible{outline:2px solid var(--gold);outline-offset:2px;}
+
+  /* ---------- Quick chips ---------- */
+  .chip-rail{
+    display:flex;
+    gap:8px;
+    overflow-x:auto;
+    padding:14px 24px;
+    background:var(--gold-tint);
+    border-bottom:1px solid #f0dfae;
+    flex-shrink:0;
+    scrollbar-width:thin;
+  }
+  .chip-rail::-webkit-scrollbar{height:6px;}
+  .chip-rail::-webkit-scrollbar-thumb{background:#e3ca8f;border-radius:4px;}
+  .chip-label{
+    font-size:11px;
+    font-weight:700;
+    text-transform:uppercase;
+    letter-spacing:0.6px;
+    color:var(--gold-deep);
+    display:flex;
+    align-items:center;
+    flex-shrink:0;
+    padding-right:2px;
+  }
+  .chip{
+    flex-shrink:0;
+    background:#fff;
+    border:1px solid #e9d6a0;
+    color:var(--navy);
+    padding:7px 13px;
+    border-radius:99px;
+    font-size:12.5px;
+    font-weight:600;
+    cursor:pointer;
+    white-space:nowrap;
+    transition:background 0.15s,transform 0.1s,box-shadow .15s;
+    font-family:var(--font-body);
+  }
+  .chip:hover{background:var(--navy);color:#fff;border-color:var(--navy);}
+  .chip:active{transform:scale(0.97);}
+  .chip:focus-visible{outline:2px solid var(--navy);outline-offset:2px;}
+
+  /* ---------- Chat area ---------- */
+  #chat{
+    flex:1;
+    overflow-y:auto;
+    padding:22px 24px;
+    display:flex;
+    flex-direction:column;
+    gap:16px;
+    background:
+      radial-gradient(circle at 100% 0%, rgba(242,169,0,0.05) 0%, transparent 40%),
+      var(--bg);
+  }
+  .msg{
+    display:flex;
+    gap:10px;
+    max-width:88%;
+    animation:rise 0.28s ease;
+  }
+  @keyframes rise{
+    from{opacity:0;transform:translateY(6px);}
+    to{opacity:1;transform:translateY(0);}
+  }
+  .msg.user{align-self:flex-end;flex-direction:row-reverse;}
+  .avatar{
+    width:30px;height:30px;
+    border-radius:8px;
+    flex-shrink:0;
+    display:flex;align-items:center;justify-content:center;
+    font-family:var(--font-mono);
+    font-size:12px;
+    font-weight:700;
+    margin-top:2px;
+  }
+  .msg.bot .avatar{background:var(--navy);color:var(--gold);}
+  .msg.user .avatar{background:var(--gold);color:var(--navy);}
+  .bubble{
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:14px;
+    padding:13px 16px;
+    font-size:14.5px;
+    line-height:1.55;
+  }
+  .msg.bot .bubble{border-top-left-radius:4px;}
+  .msg.user .bubble{
+    background:var(--navy);
+    color:#fff;
+    border-color:var(--navy);
+    border-top-right-radius:4px;
+  }
+  .bubble p{margin:0 0 8px;}
+  .bubble p:last-child{margin-bottom:0;}
+
+  .path-chip{
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    font-family:var(--font-mono);
+    font-size:11.5px;
+    background:var(--gold-tint);
+    color:var(--gold-deep);
+    border:1px solid #eeddab;
+    padding:5px 10px;
+    border-radius:7px;
+    margin-bottom:10px;
+    letter-spacing:0.2px;
+  }
+  .path-chip svg{flex-shrink:0;}
+
+  ol.steps{
+    margin:0;
+    padding-left:0;
+    list-style:none;
+    counter-reset:step;
+  }
+  ol.steps li{
+    counter-increment:step;
+    position:relative;
+    padding:0 0 10px 30px;
+    margin:0;
+  }
+  ol.steps li:last-child{padding-bottom:0;}
+  ol.steps li::before{
+    content:counter(step);
+    position:absolute;
+    left:0;top:0;
+    width:20px;height:20px;
+    background:var(--navy);
+    color:var(--gold);
+    border-radius:6px;
+    font-family:var(--font-mono);
+    font-size:11px;
+    font-weight:700;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .note{
+    margin-top:10px;
+    padding:9px 12px;
+    background:#f4f6f8;
+    border-left:3px solid var(--navy-lighter);
+    border-radius:4px;
+    font-size:13px;
+    color:var(--text-muted);
+  }
+  .related{
+    margin-top:12px;
+    padding-top:10px;
+    border-top:1px dashed var(--border);
+  }
+  .related-label{
+    font-size:11px;
+    font-weight:700;
+    text-transform:uppercase;
+    letter-spacing:0.5px;
+    color:var(--text-muted);
+    margin-bottom:7px;
+  }
+  .related-chips{display:flex;flex-wrap:wrap;gap:6px;}
+  .related-chips button{
+    background:#fff;
+    border:1px solid var(--border);
+    color:var(--navy);
+    padding:5px 10px;
+    border-radius:99px;
+    font-size:12px;
+    font-weight:600;
+    cursor:pointer;
+    font-family:var(--font-body);
+  }
+  .related-chips button:hover{background:var(--gold-tint);border-color:#eeddab;}
+
+  .topic-group{margin-bottom:12px;}
+  .topic-group:last-child{margin-bottom:0;}
+  .topic-group h4{
+    margin:0 0 6px;
+    font-size:12px;
+    text-transform:uppercase;
+    letter-spacing:0.5px;
+    color:var(--gold-deep);
+  }
+  .topic-group .related-chips button{font-size:12.5px;}
+
+  .typing{display:flex;gap:4px;align-items:center;padding:4px 2px;}
+  .typing span{
+    width:6px;height:6px;border-radius:50%;
+    background:var(--navy-lighter);
+    animation:bounce 1.1s infinite;
+  }
+  .typing span:nth-child(2){animation-delay:0.15s;}
+  .typing span:nth-child(3){animation-delay:0.3s;}
+  @keyframes bounce{
+    0%,60%,100%{transform:translateY(0);opacity:0.5;}
+    30%{transform:translateY(-4px);opacity:1;}
+  }
+
+  /* ---------- Composer ---------- */
+  .composer{
+    flex-shrink:0;
+    padding:14px 24px 10px;
+    background:var(--surface);
+    border-top:1px solid var(--border);
+  }
+  .composer-row{
+    display:flex;
+    gap:10px;
+    align-items:flex-end;
+  }
+  #inputBox{
+    flex:1;
+    resize:none;
+    border:1.5px solid var(--border);
+    border-radius:12px;
+    padding:11px 14px;
+    font-size:14.5px;
+    font-family:var(--font-body);
+    line-height:1.4;
+    max-height:120px;
+    color:var(--text);
+    transition:border-color .15s;
+  }
+  #inputBox:focus{outline:none;border-color:var(--navy-lighter);}
+  #inputBox:focus-visible{outline:2px solid var(--gold);outline-offset:1px;}
+  #sendBtn{
+    background:var(--navy);
+    color:var(--gold);
+    border:none;
+    border-radius:12px;
+    padding:0 20px;
+    height:44px;
+    font-size:14px;
+    font-weight:700;
+    cursor:pointer;
+    flex-shrink:0;
+    transition:background .15s;
+    font-family:var(--font-body);
+  }
+  #sendBtn:hover{background:var(--navy-light);}
+  #sendBtn:active{transform:scale(0.98);}
+  #sendBtn:focus-visible{outline:2px solid var(--gold);outline-offset:2px;}
+  #sendBtn:disabled{opacity:0.5;cursor:default;}
+  .footnote{
+    text-align:center;
+    font-size:11px;
+    color:var(--text-muted);
+    padding:9px 0 4px;
+  }
+
+  @media (prefers-reduced-motion:reduce){
+    .msg,.typing span{animation:none !important;}
+  }
+
+  @media (max-width:600px){
+    header{padding:18px 16px 14px;}
+    .chip-rail{padding:12px 16px;}
+    #chat{padding:18px 16px;}
+    .composer{padding:12px 16px 8px;}
+    .msg{max-width:94%;}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header>
+    <div class="header-row">
+      <div class="brand">
+        <div class="brand-mark">OP</div>
+        <div class="brand-text">
+          <h1>Orbis Navigator</h1>
+          <p>Ask how to do anything in the STFX Orbis Portal</p>
+        </div>
+      </div>
+      <button id="clearBtn" type="button">Clear chat</button>
+    </div>
+  </header>
+
+  <div class="chip-rail" id="chipRail">
+    <span class="chip-label">Try:</span>
+    <!-- quick chips injected by JS -->
+  </div>
+
+  <div id="chat" aria-live="polite"></div>
+
+  <div class="composer">
+    <div class="composer-row">
+      <textarea id="inputBox" rows="1" placeholder="e.g. how do I add students to an experience type?" autofocus></textarea>
+      <button id="sendBtn" type="button">Send</button>
+    </div>
+    <div class="footnote">Internal staff tool · answers are based on a written portal reference, not a live connection · always confirm against the live system for anything critical</div>
+  </div>
+
+</div>
+
+<script>
+/* =========================================================================
+   KNOWLEDGE BASE
+   Each entry: id, category, title, path (breadcrumb string), keywords
+   (phrases used for matching), and either steps[] (how-to) or info
+   (a short explanatory paragraph) plus an optional note.
+   ========================================================================= */
+const KB = [
+
+  // ---------------- GENERAL / NAVIGATION ----------------
+  {
+    id:'find-person', category:'General',
+    title:'Find any student, staff, or employer record',
+    path:'Top-left search box',
+    keywords:['find a student','find a person','find an employer','search for a student','look up a student','search a user','find someone','look someone up','global search','quick search'],
+    steps:[
+      'Click the search box in the very top-left corner, next to the hamburger menu.',
+      'Start typing the person\u2019s name \u2014 a "Users" section appears live with matches, grouped and showing ID or email.',
+      'Click the result you want to jump straight to their record.'
+    ]
+  },
+  {
+    id:'searches-tab', category:'General',
+    title:'View saved searches across the whole system',
+    path:'Top nav \u203a Searches',
+    keywords:['saved searches','view all searches','searches tab','find a saved search','system wide search'],
+    steps:[
+      'Click "Searches" in the top navigation bar.',
+      'Use "Advanced Search" to filter by Module, Search Type, Share Level, or Created By.'
+    ],
+    note:'This is the master repository of every saved search in the system, not just your own.'
+  },
+  {
+    id:'interactions-tab', category:'General',
+    title:'View messages, notes, tasks, or forms tied to any record',
+    path:'Top nav \u203a Interactions',
+    keywords:['interactions','messages tab','notes tab','tasks tab','forms tab','see all notes','crm log','communication log'],
+    steps:[
+      'Click "Interactions" in the top navigation bar.',
+      'Choose the Messages, Notes, Tasks, Forms, or All tab.',
+      'Use Advanced Search / System Filters to narrow results.'
+    ]
+  },
+  {
+    id:'login-as-user', category:'General',
+    title:'See what a student or employer sees (impersonation)',
+    path:'[Record] \u203a Overview \u203a Login as this user',
+    keywords:['login as this user','impersonate a student','see student view','act as a student','view as student','see what a student sees','preview student experience'],
+    steps:[
+      'Find the person\u2019s record (use the search box, or Employers/Students).',
+      'Open their profile and click "Login as this user" on the Overview tab.',
+      'A banner appears at the top of every page saying "Log back in as [your email]" \u2014 click it any time to return to your own account.'
+    ],
+    note:'Fastest way to verify how a configuration change actually looks or behaves for a student before rolling it out.'
+  },
+  {
+    id:'compare-permissions', category:'General',
+    title:'Change or compare one person\u2019s permissions',
+    path:'[Record] \u203a Overview \u203a Permissions',
+    keywords:['change someone\'s permissions','compare permissions','individual permissions','recruiter type','permission override','why can\'t this person see'],
+    steps:[
+      'Find the person\u2019s record and open it.',
+      'Click "Overview", then the "Permissions" sub-tab.',
+      'Use "Change User Group" to switch their group, check/uncheck individual permission boxes, or click "Compare Permissions" to diff their access against another user by ID, name, or email.',
+      'Save your changes.'
+    ]
+  },
+  {
+    id:'permission-audit', category:'General',
+    title:'See who actually has which permissions (audit)',
+    path:'Portal Administration \u203a Manage Permission Clusters',
+    keywords:['audit permissions','who has access','permission sprawl','clean up permissions','see all permission combinations'],
+    steps:[
+      'Go to Portal Administration in the sidebar.',
+      'Click "Manage Permission Clusters".',
+      'Each row is a distinct combination of permissions actually held by real accounts, with a count of how many users have it.',
+      'Click "Create New Template" on a row to turn that combination into a reusable named template, or "Add to Compare" to compare it with another.'
+    ],
+    note:'This is a diagnostic tool, not a builder \u2014 use Manage Permission Templates to actually edit a role.'
+  },
+
+  // ---------------- CO-OP ----------------
+  {
+    id:'post-job', category:'Co-op',
+    title:'Post a new co-op job',
+    path:'Co-op \u203a Job Postings \u203a Post a Job',
+    keywords:['post a job','post a co-op job','create a job posting','new job posting','add a job','list a job','advertise a position'],
+    steps:[
+      'Go to Co-op in the left sidebar, then click Job Postings.',
+      'Click the "Post a Job" button at the top of the page.',
+      'Fill in the job posting form and submit it \u2014 it enters "Pending" status until approved.'
+    ]
+  },
+  {
+    id:'job-current-term', category:'Co-op',
+    title:'Change which term is active for job postings',
+    path:'Co-op \u203a Job Postings \u203a Module Configuration \u203a Configure Terms',
+    keywords:['change current term','set active term','which term is open','configure terms','activate a term','open a new term for postings'],
+    steps:[
+      'Go to Co-op \u2192 Job Postings, then click "Module Configuration".',
+      'Click "Configure Terms".',
+      'Click the icon in the "Current (for Job Posting)" column for the term you want to make active \u2014 only one term can be current at a time.',
+      'Use the same table to toggle "Can post jobs on this term", "Searchable", and "Show apps/ints to Employers" per term.'
+    ]
+  },
+  {
+    id:'application-status-labels', category:'Co-op',
+    title:'Change or relabel an application status',
+    path:'Co-op \u203a Job Postings \u203a Module Configuration \u203a Application Configuration',
+    keywords:['change application status','relabel status','edit status labels','position accepted label','application status configuration','enable a status','custom status'],
+    steps:[
+      'Go to Co-op \u2192 Job Postings \u2192 Module Configuration.',
+      'Click "Application Configuration".',
+      'Scroll to the "Application Status Configuration" table.',
+      'Check or uncheck "Enable Status" for the row, and edit the Staff / Employer / Student label fields.',
+      'Save.'
+    ],
+    note:'Each status can also be flagged "Students are Not Available" or "Employers cannot select this status".'
+  },
+  {
+    id:'view-applications', category:'Co-op',
+    title:'See who applied to a job posting',
+    path:'Job posting record \u203a Applications tab',
+    keywords:['who applied','view applications','see applicants','applications tab','application count'],
+    steps:[
+      'Open the job posting (from Co-op \u2192 Job Postings, or from a student/employer record\u2019s "Jobs Posted" tab).',
+      'Click the "Applications" tab \u2014 the badge shows the total count.'
+    ]
+  },
+  {
+    id:'job-posting-fee', category:'Co-op',
+    title:'Charge employers a fee to post a job',
+    path:'Co-op \u203a Job Postings \u203a Module Configuration \u203a Configure Payment Configuration',
+    keywords:['charge for job postings','job posting fee','enable ecommerce','payment for postings','employer posting fee'],
+    steps:[
+      'Go to Co-op \u2192 Job Postings \u2192 Module Configuration.',
+      'Click "Configure Payment Configuration".',
+      'Check "Enable Ecommerce", choose an Ecommerce Module, and set the Order Number Prefix.',
+      'Select which Accepted Payment Types employers can use, then save.'
+    ]
+  },
+  {
+    id:'job-search-page-settings', category:'Co-op',
+    title:'Change what students see on the job search page',
+    path:'Co-op \u203a Job Postings \u203a Module Configuration \u203a User Search',
+    keywords:['job search page','student job search settings','user search config','featured jobs count','search widgets','quick searches config','result columns'],
+    steps:[
+      'Go to Co-op \u2192 Job Postings \u2192 Module Configuration.',
+      'Click "User Search".',
+      'Toggle Searching Options widgets (Applied To, Save Postings, New Since Login, etc.), set "# of Featured Displayed", or reorder the result columns.',
+      'Save.'
+    ]
+  },
+  {
+    id:'job-module-labels', category:'Co-op',
+    title:'Rename text shown on the Job Postings module',
+    path:'Co-op \u203a Job Postings \u203a Module Configuration \u203a Labels',
+    keywords:['rename job postings','change module label','edit button text','labels config','change page titles'],
+    steps:[
+      'Go to Co-op \u2192 Job Postings \u2192 Module Configuration.',
+      'Click "Labels".',
+      'Edit the Module Label, Home Titles, or button text per audience (Student, Employer, Staff, Alumni), then save.'
+    ]
+  },
+  {
+    id:'job-tc-text', category:'Co-op',
+    title:'Edit the Terms & Conditions shown on a job posting',
+    path:'Co-op \u203a Job Postings \u203a Module Configuration \u203a Configure Job Posting Form',
+    keywords:['terms and conditions job posting','edit posting header text','job posting form text','posting instructions'],
+    steps:[
+      'Go to Co-op \u2192 Job Postings \u2192 Module Configuration.',
+      'Click "Configure Job Posting Form".',
+      'Edit the Header Text and the Terms & Conditions block in the rich text editors, then save.'
+    ]
+  },
+  {
+    id:'job-posting-stats', category:'Co-op',
+    title:'View a job posting\u2019s statistics, history, or audit log',
+    path:'Job posting record \u203a Admin tab',
+    keywords:['job posting statistics','job posting history','job posting audit','job alerts'],
+    steps:[
+      'Open the job posting record.',
+      'Click the "Admin" tab.',
+      'Choose Statistics, Staff Owner, Interactions, Tags, History, Audit, or Job Alerts from the left-hand menu.'
+    ]
+  },
+  {
+    id:'co-op-clusters-programs', category:'Co-op',
+    title:'Add or edit co-op program clusters and programs',
+    path:'Co-op \u203a Job Postings \u203a Module Configuration \u203a Configure Program Clusters / Configure Programs',
+    keywords:['add a program','edit program cluster','program taxonomy','program codes','associate a program to a term'],
+    steps:[
+      'Go to Co-op \u2192 Job Postings \u2192 Module Configuration.',
+      'Click "Configure Program Clusters" to manage top-level clusters, or "Configure Programs" for the flat program list.',
+      'Inside a cluster, use the "Associate" dropdown to link an academic year + program together.'
+    ]
+  },
+  {
+    id:'co-op-templates', category:'Co-op',
+    title:'Manage co-op letter or document templates',
+    path:'Co-op \u203a Job Postings \u203a Module Configuration \u203a Configure Templates',
+    keywords:['letter templates','document templates co-op','configure templates'],
+    steps:[
+      'Go to Co-op \u2192 Job Postings \u2192 Module Configuration.',
+      'Click "Configure Templates".'
+    ]
+  },
+  {
+    id:'co-op-overview-stats', category:'Co-op',
+    title:'View co-op stats for a term (placements, terms & conditions, releases)',
+    path:'Co-op \u203a Overview',
+    keywords:['co-op overview','co-op stats','term stats','work term record stats','placement stats'],
+    steps:[
+      'Go to Co-op in the sidebar \u2014 it opens on the Overview.',
+      'Use the Term selector and Coordinator/Program filters at the top to scope the numbers.'
+    ]
+  },
+  {
+    id:'co-op-documents', category:'Co-op',
+    title:'View co-op document uploads',
+    path:'Co-op \u203a Documents',
+    keywords:['co-op documents module','uploaded resumes','application packages count'],
+    steps:[
+      'Go to Co-op \u2192 Documents in the sidebar.',
+      'The Overview shows Documents Uploaded and Application Packages Created in the last 5 days.'
+    ]
+  },
+  {
+    id:'co-op-competencies', category:'Co-op',
+    title:'Configure competencies for co-op',
+    path:'Co-op \u203a Job Postings \u203a Module Configuration \u203a Competencies Configuration',
+    keywords:['co-op competencies','competencies configuration'],
+    steps:[
+      'Go to Co-op \u2192 Job Postings \u2192 Module Configuration.',
+      'Under "Other Configurations", click "Competencies Configuration".'
+    ],
+    note:'Competencies are also managed globally under Staff \u2192 User Database \u2192 Module Configuration \u2192 Manage Competencies.'
+  },
+
+  // ---------------- EXPERIENTIAL ----------------
+  {
+    id:'enroll-students', category:'Experiential',
+    title:'Add / enroll students into an Experience Type',
+    path:'Experiential \u203a Manage Experience Types \u203a [Type] \u203a Actions \u203a Enroll Students',
+    keywords:['add students to experiential','enroll students','register students','add student to experience type','add student to course experiential','sign students up'],
+    steps:[
+      'Go to Experiential in the left sidebar, then click the gear icon for Module Configuration.',
+      'Click "Manage Experience Types".',
+      'Click "view" next to the Experience Type you want.',
+      'Click the "Actions you can take..." dropdown near the top of the page.',
+      'Select "Enroll Students".'
+    ],
+    note:'For bulk enrollment, use "Import Records" in the same Actions menu instead.'
+  },
+  {
+    id:'build-workflow', category:'Experiential',
+    title:'Build or edit an Experiential workflow (add/reorder steps)',
+    path:'Experience Type \u203a Manage Workflow Templates \u203a Edit \u203a Workflow Steps',
+    keywords:['build a workflow','add a step','create a workflow','edit workflow steps','add workflow step','reorder steps','experiential workflow builder','change workflow order'],
+    steps:[
+      'Go to Experiential \u2192 Module Configuration (gear icon) \u2192 Manage Experience Types.',
+      'Click "view" on the Experience Type, then "Actions you can take..." \u2192 "Manage Workflow Templates".',
+      'Click "Edit" on the template you want to change, or "Add Template" to start a new one.',
+      'Open the "Workflow Steps" tab.',
+      'Use the "Add New Step" dropdown to add a step, or click "Actions" next to an existing step to configure, manage questions/qualifiers, or delete it.',
+      'Click "Unlock Step Order" if you need to drag-reorder the steps.'
+    ]
+  },
+  {
+    id:'workflow-options', category:'Experiential',
+    title:'Turn on rankings, hour tracking, or a completion badge',
+    path:'Experience Type \u203a Manage Workflow Templates \u203a Edit \u203a Workflow Options',
+    keywords:['enable rankings','enable hour tracking','digital badge','credential','allow steps in any order','ranking requirement'],
+    steps:[
+      'Go to Experiential \u2192 Module Configuration \u2192 Manage Experience Types.',
+      'Click "view" on the Experience Type, then "Actions you can take..." \u2192 "Manage Workflow Templates".',
+      'Click "Edit" on the template \u2014 it opens on the "Workflow Options" tab.',
+      'Toggle Enable Student Rankings, Use Hour Tracking Widget, "Allow steps to be completed in any order", or the digital badge/credential settings.',
+      'Save.'
+    ]
+  },
+  {
+    id:'create-experience-type', category:'Experiential',
+    title:'Create a new Experience Type',
+    path:'Experiential \u203a Manage Experience Types \u203a Create an Experience Type',
+    keywords:['new experience type','create experience type','add experience type'],
+    steps:[
+      'Go to Experiential \u2192 Module Configuration (gear icon).',
+      'Click "Manage Experience Types".',
+      'Click "Create an Experience Type".',
+      'Fill in the name and description, then save.'
+    ]
+  },
+  {
+    id:'clone-experience-type', category:'Experiential',
+    title:'Duplicate (clone) an existing Experience Type',
+    path:'Experience Type \u203a Actions \u203a Clone',
+    keywords:['clone experience type','copy experience type','duplicate workflow setup'],
+    steps:[
+      'Go to Experiential \u2192 Module Configuration \u2192 Manage Experience Types.',
+      'Click "view" on the Experience Type you want to copy.',
+      'Click "Actions you can take..." \u2192 "Clone".'
+    ],
+    note:'Fastest way to build a similar workflow without starting from scratch.'
+  },
+  {
+    id:'add-course', category:'Experiential',
+    title:'Add a new course or program to Experiential',
+    path:'Experiential \u203a Manage Courses \u203a Add a Course',
+    keywords:['add a course','add a program experiential','new course experiential','create a course'],
+    steps:[
+      'Go to Experiential \u2192 Module Configuration (gear icon).',
+      'Click "Manage Courses".',
+      'Click "Add a Course" or "Add a Program".',
+      'Fill in Name, Code, Section, Description, and whether it\u2019s an Academic Course, then save.'
+    ]
+  },
+  {
+    id:'associate-course-workflow', category:'Experiential',
+    title:'Attach an Experience Type\u2019s workflow to a specific course/term',
+    path:'Experience Type \u203a Actions \u203a Associate Term Courses',
+    keywords:['associate term courses','attach workflow to course','link course to experience type','assign workflow to a course'],
+    steps:[
+      'Go to Experiential \u2192 Module Configuration \u2192 Manage Experience Types.',
+      'Click "view" on the Experience Type, then "Actions you can take..." \u2192 "Associate Term Courses".',
+      'Select the course and term, then save.'
+    ],
+    note:'Multiple courses/terms can share the same Experience Type workflow.'
+  },
+  {
+    id:'enable-step-type', category:'Experiential',
+    title:'Enable or rename a step type in the workflow step library',
+    path:'Experiential \u203a Module Configuration \u203a Manage Experiential Steps',
+    keywords:['enable a step type','experiential steps library','rename a step type','available step types','manage experiential steps'],
+    steps:[
+      'Go to Experiential \u2192 Module Configuration (gear icon).',
+      'Click "Manage Experiential Steps".',
+      'Check the "Enabled" box next to the step type you want to make available.',
+      'Optionally rename it in the "Step Name" field.',
+      'Save.'
+    ],
+    note:'This makes the step type available to pick from when building any workflow \u2014 it does not add it to a specific workflow by itself.'
+  },
+  {
+    id:'add-wil-opportunity', category:'Experiential',
+    title:'Add a new WIL Opportunity (Experiential\u2019s job posting)',
+    path:'Experience Type \u203a Actions \u203a Add Opportunity',
+    keywords:['add wil opportunity','create experiential posting','post an experiential opportunity','add opportunity'],
+    steps:[
+      'Go to Experiential \u2192 Module Configuration \u2192 Manage Experience Types.',
+      'Click "view" on the Experience Type, then "Actions you can take..." \u2192 "Add Opportunity".',
+      'Fill in the opportunity details and save.'
+    ]
+  },
+  {
+    id:'find-wil-opportunity', category:'Experiential',
+    title:'Find an employer\u2019s WIL Opportunities (Experiential postings)',
+    path:'Organization/Contact record \u203a Jobs Posted \u203a WIL Opportunities',
+    keywords:['find wil opportunities','experiential postings for employer','wil opportunities tab'],
+    steps:[
+      'Open the Organization or Contact record.',
+      'Click the "Jobs Posted" tab.',
+      'Click the "WIL Opportunities" sub-tab \u2014 this is separate from "Jobs", which is Co-op-only.'
+    ]
+  },
+  {
+    id:'experiential-emails', category:'Experiential',
+    title:'Set up emails for placements or opportunities',
+    path:'Experiential \u203a Module Configuration \u203a Configure Placement Email / Configure Opportunity Email',
+    keywords:['placement email','opportunity email','experiential email templates','notification email experiential'],
+    steps:[
+      'Go to Experiential \u2192 Module Configuration.',
+      'Click "Configure Placement Email" or "Configure Opportunity Email".',
+      'Edit the subject and body template, then save.'
+    ]
+  },
+  {
+    id:'industry-partner-types', category:'Experiential',
+    title:'Add or manage Industry Partner types',
+    path:'Experiential \u203a Module Configuration \u203a Industry Partner Types',
+    keywords:['industry partner types','add industry partner type'],
+    steps:[
+      'Go to Experiential \u2192 Module Configuration.',
+      'Scroll to the "Industry Partner Types" section.',
+      'Click an existing type to edit it, or "Add New Industry Partner Type".'
+    ]
+  },
+  {
+    id:'experiential-tags', category:'Experiential',
+    title:'Manage Experiential tags',
+    path:'Experiential \u203a Module Configuration \u203a Tags',
+    keywords:['manage tags experiential','opportunity tags','experiential record tags','enrolled student tags'],
+    steps:[
+      'Go to Experiential \u2192 Module Configuration.',
+      'Scroll to the "Tags" section.',
+      'Click "Manage Opportunity Tags", "Manage Experiential Record Tags", or "Manage Enrolled Students Tags".'
+    ]
+  },
+  {
+    id:'experiential-import', category:'Experiential',
+    title:'Bulk-import Experiential records',
+    path:'Experiential \u203a Module Configuration \u203a Import Records',
+    keywords:['bulk import experiential','import records experiential','csv import experiential'],
+    steps:[
+      'Go to Experiential \u2192 Module Configuration (gear icon).',
+      'Click "Import Records" and follow the template/upload instructions.'
+    ]
+  },
+  {
+    id:'cbsl-experiential-appointments', category:'Experiential',
+    title:'Find CBSL Orientation Sessions or Experiential Appointments',
+    path:'Experiential sidebar \u203a CBSL Orientation Sessions / Experiential Appointments',
+    keywords:['cbsl orientation','experiential appointments calendar','service learning orientation events'],
+    steps:[
+      'Go to Experiential in the left sidebar and expand it.',
+      'Click "CBSL Orientation Sessions" for the orientation events calendar, or "Experiential Appointments" for the Experiential-specific advising calendar.'
+    ],
+    note:'These are separate from the main Events & Workshops and Appointments modules, but work the same way.'
+  },
+  {
+    id:'workflow-vs-template', category:'Experiential',
+    title:'Difference between "View Workflow" and "Manage Workflow Templates"',
+    path:'Experience Type \u203a Overview vs. Actions menu',
+    keywords:['view workflow vs manage workflow templates','difference between workflow and template','which workflow is active'],
+    type:'info',
+    info:'"View Workflow" (the link under an Experience Type\u2019s description) shows the effective workflow currently attached to a specific course/term. "Manage Workflow Templates" (under Actions) is the full reusable template library \u2014 an Experience Type can hold several named templates, and one can be marked Default. Build and edit workflows in Manage Workflow Templates; use View Workflow to sanity-check what a specific course/term is actually running.'
+  },
+  {
+    id:'experiential-global-config', category:'Experiential',
+    title:'Change global Experiential module settings',
+    path:'Experiential \u203a Module Configuration \u203a Manage Experiential Configuration',
+    keywords:['experiential global settings','placement record configuration','opportunity posting configuration','student can select industry partner'],
+    steps:[
+      'Go to Experiential \u2192 Module Configuration (gear icon).',
+      'Click "Manage Experiential Configuration".',
+      'Adjust Student Configuration, Placement Record Configuration, or Opportunity Posting Configuration as needed, then save.'
+    ]
+  },
+
+  // ---------------- STAFF ----------------
+  {
+    id:'create-account', category:'Staff',
+    title:'Create a new staff, student, or employer account',
+    path:'Staff \u203a User Database \u203a Create An Account',
+    keywords:['create an account','add a new user','create a student account','create staff account','add employer contact'],
+    steps:[
+      'Go to Staff \u2192 User Database.',
+      'Click "Create An Account" at the top of the page.',
+      'Choose the account type: Contact, Organization, Division, Student, Alumni, Staff/Faculty, Portal Staff, or Portal User.',
+      'Fill in the form and save.'
+    ]
+  },
+  {
+    id:'student-form-fields', category:'Staff',
+    title:'Change which fields appear on the student registration form',
+    path:'Staff \u203a User Database \u203a Module Configuration \u203a Student \u203a Form Fields',
+    keywords:['edit registration fields','add a form field','student profile fields','required field','change registration form'],
+    steps:[
+      'Go to Staff \u2192 User Database \u2192 Module Configuration.',
+      'Under "User Group Configuration", click the group (e.g. "Student").',
+      'Stay on the "Form Fields" tab.',
+      'Click the pencil icon to edit a field, or use "Add New Form Field" to add one.',
+      'Toggle Active, Required, Searchable, Show on Registration, etc. as needed, then save.'
+    ]
+  },
+  {
+    id:'tab-visibility', category:'Staff',
+    title:'Change which tabs show on a student\u2019s or contact\u2019s profile',
+    path:'Staff \u203a User Database \u203a Module Configuration \u203a [Group] \u203a Tab Visibility',
+    keywords:['tab visibility','hide a tab','show a tab on profile','which tabs does a student see','profile tabs configuration'],
+    steps:[
+      'Go to Staff \u2192 User Database \u2192 Module Configuration.',
+      'Click the user group (e.g. "Student").',
+      'Click the "Tab Visibility" tab.',
+      'Check/uncheck "Show On Active" and "Show On Prospect" for each tab, and set the "Permission Required" dropdown.',
+      'Save.'
+    ]
+  },
+  {
+    id:'email-campaign', category:'Staff',
+    title:'Send an email campaign',
+    path:'Staff \u203a Email Campaign \u203a Create New Email Campaign',
+    keywords:['send an email campaign','mass email','bulk email students','email blast','create campaign'],
+    steps:[
+      'Go to Staff \u2192 Email Campaign in the sidebar.',
+      'Click "Create New Email Campaign".',
+      'Fill in From Email, Sender Name, choose the "To" audience (saved search or distribution list), Subject, and the message body.',
+      'Save/send.'
+    ]
+  },
+  {
+    id:'distribution-lists', category:'Staff',
+    title:'Manage email distribution lists',
+    path:'Staff \u203a Email Campaign \u203a Distribution Lists',
+    keywords:['distribution list','manage recipient list','email list'],
+    steps:[
+      'Go to Staff \u2192 Email Campaign in the sidebar.',
+      'Click "Distribution Lists" underneath it.'
+    ]
+  },
+  {
+    id:'insights-dashboard', category:'Staff',
+    title:'View the analytics / KPI dashboard',
+    path:'Staff \u203a Insights',
+    keywords:['insights dashboard','analytics','kpi dashboard','see login stats','see portal activity'],
+    steps:[
+      'Go to Staff \u2192 Insights in the sidebar.',
+      'Use the date-range selector (top right) to change the time window, or the Dashboard selector to switch views.',
+      'Click the gear icon to customize which widgets show.'
+    ]
+  },
+  {
+    id:'competencies-global', category:'Staff',
+    title:'Set up competencies (global registry)',
+    path:'Staff \u203a User Database \u203a Module Configuration \u203a Manage Competencies',
+    keywords:['manage competencies','import competencies','proficiencies','competency registry'],
+    steps:[
+      'Go to Staff \u2192 User Database \u2192 Module Configuration.',
+      'Click "Manage Competencies" (or "Import Competencies" to bulk-load, or "Manage Proficiencies").'
+    ],
+    note:'These same competencies also appear inside Co-op and Experiential module configuration.'
+  },
+  {
+    id:'ecommerce-setup', category:'Staff',
+    title:'Configure the E-Commerce payment engine',
+    path:'Staff \u203a E-Commerce \u203a Module Configuration',
+    keywords:['ecommerce setup','payment vendor','tax codes','set up payments'],
+    steps:[
+      'Go to Staff \u2192 E-Commerce in the sidebar.',
+      'Click "Module Configuration".',
+      'Click "Configure Payment Vendor", "Set-up Tax Codes", or "Set receipt headers and footers".'
+    ],
+    note:'This same engine powers the Co-op job posting fee and the Experiential "eCommerce Store Purchase" workflow step.'
+  },
+
+  // ---------------- APPOINTMENTS ----------------
+  {
+    id:'appointment-types', category:'Appointments',
+    title:'Add or edit bookable appointment types',
+    path:'Appointments \u203a Module Configuration \u203a Manage Appointment Types',
+    keywords:['add appointment type','edit appointment type','bookable appointment types','create advising appointment type'],
+    steps:[
+      'Go to Appointments in the sidebar.',
+      'Click "Module Configuration".',
+      'Under "System Configurations", click "Manage Appointment Types".'
+    ]
+  },
+  {
+    id:'appointments-calendar-filters', category:'Appointments',
+    title:'Filter the advising appointments calendar',
+    path:'Appointments \u203a Calendar View \u203a Show Filters',
+    keywords:['filter appointments calendar','see who is booked','appointment calendar filters','provider filter'],
+    steps:[
+      'Go to Appointments in the sidebar.',
+      'Click "Show Filters" (top right of the calendar).',
+      'Filter by Appointment Status, Provider, Bookable Type, or Mode.',
+      'Switch views using Today / Show Day / Show Week.'
+    ]
+  },
+  {
+    id:'appointment-staff-roles', category:'Appointments',
+    title:'Assign providers, clerks, or admins for Appointments',
+    path:'Appointments \u203a Module Configuration \u203a Staff Configurations',
+    keywords:['add appointment provider','appointment clerk','appointment admin','assign advisor'],
+    steps:[
+      'Go to Appointments \u2192 Module Configuration.',
+      'Under "Staff Configurations", click "Manage Member Providers", "Manage Member Clerks", or "Manage Member Admins".'
+    ]
+  },
+
+  // ---------------- EVENTS & WORKSHOPS ----------------
+  {
+    id:'add-event', category:'Events & Workshops',
+    title:'Add a new event or workshop',
+    path:'Events & Workshops \u203a Add an Event',
+    keywords:['add an event','create a workshop','new event','post an event'],
+    steps:[
+      'Go to Events & Workshops in the sidebar.',
+      'Click "Add an Event".',
+      'Choose "Add a Simple Event" or "Add an Advanced Event".',
+      'Fill in the details (date, category, registration settings, capacity) and save.'
+    ]
+  },
+  {
+    id:'event-approval', category:'Events & Workshops',
+    title:'Approve a pending event',
+    path:'Events & Workshops \u203a Pending Approval',
+    keywords:['approve event','pending approval events','review submitted event'],
+    steps:[
+      'Go to Events & Workshops in the sidebar.',
+      'Click the "Pending Approval" button (shows a count) next to "Add an Event".',
+      'Review and approve or decline each pending event.'
+    ]
+  },
+  {
+    id:'events-module-config', category:'Events & Workshops',
+    title:'Configure the Events & Workshops module',
+    path:'Events & Workshops \u203a Module Configuration',
+    keywords:['event module settings','calendar categories','event limits','event letter templates'],
+    steps:[
+      'Go to Events & Workshops in the sidebar.',
+      'Click "Module Configuration".',
+      'Choose Configure Module, Configure Terms, Calendar Categories, Module Permissions & Event Limits, or Manage Event Letter Templates.'
+    ]
+  },
+
+  // ---------------- PORTAL ADMINISTRATION ----------------
+  {
+    id:'permission-templates', category:'Portal Administration',
+    title:'Create or edit a staff role (permission template)',
+    path:'Portal Administration \u203a Manage Permission Templates',
+    keywords:['create a role','new staff role','edit a permission template','system administrator role','career administrator role'],
+    steps:[
+      'Go to Portal Administration in the sidebar.',
+      'Click "Manage Permission Templates".',
+      'Click "Edit" on an existing template, or build a new one from a real combination via "Manage Permission Clusters" \u2192 "Create New Template".',
+      'Check/uncheck permission groups by category, then save.'
+    ],
+    note:'Permissions shown in red on the edit screen aren\u2019t assignable to the selected Primary Group and will be dropped on save.'
+  },
+  {
+    id:'site-branding', category:'Portal Administration',
+    title:'Edit the site logo, colors, or branding',
+    path:'Portal Administration \u203a Manage Site Branding',
+    keywords:['change logo','edit site branding','change colors','site name','header image','css override'],
+    steps:[
+      'Go to Portal Administration in the sidebar.',
+      'Click "Manage Site Branding".',
+      'Update the Header Image, Logos, Footer, Social Media Links, or CSS Override sections.',
+      'Save.'
+    ]
+  },
+  {
+    id:'site-structure', category:'Portal Administration',
+    title:'Reorder or edit the site\u2019s navigation menu',
+    path:'Portal Administration \u203a Manage Site Structure',
+    keywords:['reorder navigation','edit site menu','site structure','change page order','manage site pages'],
+    steps:[
+      'Go to Portal Administration in the sidebar.',
+      'Click "Manage Site Structure".',
+      'Drag the handle next to any page to reorder it, or click a page name to edit it.'
+    ]
+  },
+  {
+    id:'scheduled-tasks', category:'Portal Administration',
+    title:'Check or run a scheduled/automated task',
+    path:'Portal Administration \u203a Manage Scheduled Tasks',
+    keywords:['scheduled tasks','job not going live','job posting not going live','not going live','automated task not running','cron job','postings not syncing','why isn\'t this working','not working','not syncing'],
+    steps:[
+      'Go to Portal Administration in the sidebar.',
+      'Click "Manage Scheduled Tasks".',
+      'Look for a red (disabled) status icon next to the task in question.',
+      'Click "Run" to trigger it manually, or the pencil icon to edit its schedule.'
+    ],
+    note:'If job postings aren\u2019t going live or integration data isn\u2019t syncing, this is the first place to check.'
+  },
+  {
+    id:'system-configurations', category:'Portal Administration',
+    title:'View or edit raw system configuration values',
+    path:'Portal Administration \u203a Manage System Configurations',
+    keywords:['system configurations','raw config values','integration api keys','campus connect settings'],
+    steps:[
+      'Go to Portal Administration in the sidebar.',
+      'Click "Manage System Configurations".',
+      'Find the setting by name and click "Edit" next to it.'
+    ],
+    note:'This page can contain sensitive integration credentials (e.g. Outcome Campus Connect API keys) \u2014 treat it as confidential.'
+  },
+  {
+    id:'portal-modules-map', category:'Portal Administration',
+    title:'See every module\u2019s technical route / URL',
+    path:'Portal Administration \u203a Portal Modules',
+    keywords:['module route map','find a page url','technical module list','see all controllers'],
+    steps:[
+      'Go to Portal Administration in the sidebar.',
+      'Click "Portal Modules".',
+      'Browse by module to see every controller and its literal route URL.'
+    ],
+    note:'Also reveals legacy/trashed module instances \u2014 useful if you see orphaned or duplicate-looking data.'
+  }
+];
+
+/* =========================================================================
+   SEARCH / MATCHING
+   ========================================================================= */
+const STOPWORDS = new Set(['how','do','does','did','i','to','the','a','an','in','on','for','my','can','could',
+  'is','are','of','and','where','what','which','you','me','please','need','want','find','get','show','tell',
+  'about','with','this','that','it','we','our','someone','something','up','into','from','at','be','so','just',
+  'add','new','set','make']); // note: some action verbs kept out of stopwords deliberately by NOT listing them here
+
+// remove a few over-eager stopwords that are actually meaningful for this domain
+['add','new','set','make'].forEach(w=>STOPWORDS.delete(w));
+
+function tokenize(str){
+  return str.toLowerCase().replace(/[^a-z0-9\s]/g,' ').split(/\s+/).filter(Boolean);
+}
+
+function scoreEntry(entry, queryLower, queryTokens){
+  let score = 0;
+  for(const kw of entry.keywords){
+    if(queryLower.includes(kw)) score += 4 + kw.split(' ').length;
+  }
+  const titleTokens = tokenize(entry.title);
+  const kwTokenSet = new Set(entry.keywords.join(' ').split(/\s+/));
+  for(const t of queryTokens){
+    if(STOPWORDS.has(t)) continue;
+    if(titleTokens.includes(t)) score += 2;
+    if(kwTokenSet.has(t)) score += 1;
+  }
+  return score;
+}
+
+function findMatches(query){
+  const queryLower = query.toLowerCase();
+  const queryTokens = tokenize(query).filter(t=>!STOPWORDS.has(t));
+  const scored = KB.map(e=>({entry:e, score:scoreEntry(e, queryLower, queryTokens)}));
+  scored.sort((a,b)=>b.score-a.score);
+  return scored;
+}
+
+/* =========================================================================
+   RENDERING
+   ========================================================================= */
+const chatEl = document.getElementById('chat');
+const inputEl = document.getElementById('inputBox');
+const sendBtn = document.getElementById('sendBtn');
+const chipRail = document.getElementById('chipRail');
+const clearBtn = document.getElementById('clearBtn');
+
+function escapeHtml(s){
+  const d = document.createElement('div');
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+function pathChipHtml(path){
+  return '<div class="path-chip">'+
+    '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>'+
+    escapeHtml(path)+'</div>';
+}
+
+function addMessage(role, html){
+  const wrap = document.createElement('div');
+  wrap.className = 'msg ' + role;
+  const avatar = document.createElement('div');
+  avatar.className = 'avatar';
+  avatar.textContent = role === 'bot' ? 'ON' : 'ME';
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble';
+  bubble.innerHTML = html;
+  wrap.appendChild(avatar);
+  wrap.appendChild(bubble);
+  chatEl.appendChild(wrap);
+  chatEl.scrollTop = chatEl.scrollHeight;
+  return bubble;
+}
+
+function addTyping(){
+  const wrap = document.createElement('div');
+  wrap.className = 'msg bot';
+  wrap.id = 'typingMsg';
+  wrap.innerHTML = '<div class="avatar">ON</div><div class="bubble"><div class="typing"><span></span><span></span><span></span></div></div>';
+  chatEl.appendChild(wrap);
+  chatEl.scrollTop = chatEl.scrollHeight;
+}
+function removeTyping(){
+  const t = document.getElementById('typingMsg');
+  if(t) t.remove();
+}
+
+function relatedChipsHtml(entries){
+  if(!entries.length) return '';
+  let html = '<div class="related"><div class="related-label">Related</div><div class="related-chips">';
+  entries.forEach(e=>{
+    html += '<button type="button" data-ask="'+escapeHtml(e.title)+'">'+escapeHtml(e.title)+'</button>';
+  });
+  html += '</div></div>';
+  return html;
+}
+
+function renderEntry(entry, related){
+  let html = '';
+  html += pathChipHtml(entry.path);
+  if(entry.type === 'info'){
+    html += '<p>'+escapeHtml(entry.info)+'</p>';
+  } else {
+    html += '<ol class="steps">';
+    entry.steps.forEach(s=>{ html += '<li>'+escapeHtml(s)+'</li>'; });
+    html += '</ol>';
+  }
+  if(entry.note){
+    html += '<div class="note">'+escapeHtml(entry.note)+'</div>';
+  }
+  html += relatedChipsHtml(related);
+  return html;
+}
+
+function categorize(){
+  const cats = {};
+  KB.forEach(e=>{
+    if(!cats[e.category]) cats[e.category] = [];
+    cats[e.category].push(e);
+  });
+  return cats;
+}
+
+function renderTopicBrowser(){
+  const cats = categorize();
+  let html = '<p>Here\u2019s everything I can walk you through, grouped by module. Tap any topic:</p>';
+  Object.keys(cats).forEach(cat=>{
+    html += '<div class="topic-group"><h4>'+escapeHtml(cat)+'</h4><div class="related-chips">';
+    cats[cat].forEach(e=>{
+      html += '<button type="button" data-ask="'+escapeHtml(e.title)+'">'+escapeHtml(e.title)+'</button>';
+    });
+    html += '</div></div>';
+  });
+  return html;
+}
+
+function handleAsk(rawQuery){
+  const query = rawQuery.trim();
+  if(!query) return;
+
+  addMessage('user', escapeHtml(query));
+  inputEl.value = '';
+  inputEl.style.height = 'auto';
+  sendBtn.disabled = true;
+
+  addTyping();
+
+  setTimeout(()=>{
+    removeTyping();
+
+    const lower = query.toLowerCase();
+    if(/^(help|topics|what can you do|browse|menu|list topics)\b/.test(lower)){
+      addMessage('bot', renderTopicBrowser());
+      sendBtn.disabled = false;
+      inputEl.focus();
+      return;
+    }
+
+    const results = findMatches(query);
+    const top = results[0];
+    const second = results[1];
+
+    if(!top || top.score < 3){
+      const suggestions = results.filter(r=>r.score>0).slice(0,4).map(r=>r.entry);
+      let html = '<p>I couldn\u2019t find a confident match for that. Try rephrasing, or pick one of these:</p>';
+      html += relatedChipsHtml(suggestions.length ? suggestions : KB.slice(0,4));
+      html += '<p style="margin-top:10px;">Or type <strong>topics</strong> to browse everything I know.</p>';
+      addMessage('bot', html);
+    } else {
+      const relatedPool = [];
+      if(second && second.score >= 3) relatedPool.push(second.entry);
+      if(results[2] && results[2].score >= 3) relatedPool.push(results[2].entry);
+      addMessage('bot', renderEntry(top.entry, relatedPool));
+    }
+
+    sendBtn.disabled = false;
+    inputEl.focus();
+  }, 420 + Math.random()*260);
+}
+
+/* click delegation for related/topic chip buttons inside chat */
+chatEl.addEventListener('click', (e)=>{
+  const btn = e.target.closest('button[data-ask]');
+  if(btn){
+    handleAsk(btn.getAttribute('data-ask'));
+  }
+});
+
+/* quick chip rail */
+const QUICK_CHIPS = [
+  'Add students to an experience type',
+  'Post a co-op job',
+  'Build an Experiential workflow',
+  'Change application status labels',
+  'Create a staff account',
+  'Login as a student',
+  'Check a scheduled task',
+  'Browse all topics'
+];
+QUICK_CHIPS.forEach(q=>{
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'chip';
+  b.textContent = q;
+  b.addEventListener('click', ()=> handleAsk(q === 'Browse all topics' ? 'topics' : q));
+  chipRail.appendChild(b);
+});
+
+/* composer */
+function autoGrow(){
+  inputEl.style.height = 'auto';
+  inputEl.style.height = Math.min(inputEl.scrollHeight, 120) + 'px';
+}
+inputEl.addEventListener('input', autoGrow);
+inputEl.addEventListener('keydown', (e)=>{
+  if(e.key === 'Enter' && !e.shiftKey){
+    e.preventDefault();
+    if(!sendBtn.disabled) handleAsk(inputEl.value);
+  }
+});
+sendBtn.addEventListener('click', ()=>{
+  if(!sendBtn.disabled) handleAsk(inputEl.value);
+});
+
+/* clear chat */
+function welcomeMessage(){
+  chatEl.innerHTML = '';
+  addMessage('bot',
+    '<p><strong>Hi, I\u2019m Orbis Navigator.</strong> Ask me how to do something in the STFX Orbis Portal and I\u2019ll give you the exact click-by-click path.</p>'+
+    '<p>Try something like <em>"how do I add students to an experience type"</em> or <em>"where do I change application status labels"</em> \u2014 or type <strong>topics</strong> to browse everything.</p>'
+  );
+}
+clearBtn.addEventListener('click', welcomeMessage);
+
+/* init */
+welcomeMessage();
+inputEl.focus();
+</script>
+</body>
+</html>
