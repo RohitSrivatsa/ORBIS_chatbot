@@ -1,0 +1,19 @@
+@import "tailwindcss";
+@plugin "@tailwindcss/typography";
+
+@theme {
+  --color-navy: #0c2340;
+  --color-navy-soft: #1d3a5f;
+  --color-gold: #f2a900;
+  --color-gold-tint: #fcefd3;
+  --font-sans: Calibri, Carlito, "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
+}
+
+html, body { height: 100%; }
+body { background: #fff; color: #1a1a1a; }
+
+@keyframes blink { 0%, 80%, 100% { opacity: .25 } 40% { opacity: 1 } }
+.dot { animation: blink 1.2s infinite both; }
+.dot:nth-child(2) { animation-delay: .2s; }
+.dot:nth-child(3) { animation-delay: .4s; }
+@media (prefers-reduced-motion: reduce) { .dot { animation: none; opacity: .6; } }
